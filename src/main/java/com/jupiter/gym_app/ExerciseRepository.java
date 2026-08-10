@@ -6,4 +6,5 @@ import java.util.List;
 @Repository
 public interface ExerciseRepository  extends MongoRepository<Exercise, String> {
     List findByMuscleGroup(MuscleGroup muscleGroup);
+    List findByUserIdOrIsGlobalTrue (String userID);
 }

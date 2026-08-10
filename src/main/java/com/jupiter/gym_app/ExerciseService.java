@@ -1,6 +1,5 @@
 package com.jupiter.gym_app;
 import org.springframework.stereotype.Service;
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -8,26 +7,46 @@ public class ExerciseService {
 
     private final ExerciseRepository repository;
 
-    //Constructor
-    public ExerciseService(ExerciseRepository repository){
+    public ExerciseService(ExerciseRepository repository) {
         this.repository = repository;
     }
 
-    //Function return all
-    public List<Exercise> getAllExercises(){
-        return repository.findAll();
+    // 1. GET ALL
+    public List<Exercise> getAllExercises(String userId) {
+        return repository.findByUserIdOrIsGlobalTrue(userId);
     }
-    public void addExercise(Exercise newExercise){
+
+    // 2. CREATE
+    public void addExercise(Exercise newExercise, String userId) {
+        newExercise.setUserId(userId);
+        newExercise.setGlobal(false);
         repository.save(newExercise);
     }
-    public void updateExercise(String id, Exercise updatedExercise){
-        updatedExercise.setId(id);
-        repository.save(updatedExercise);
+
+    // 3. UPDATE (We will secure this with User IDs next!)
+    public void updateExercise(String id, String userId, Exercise updatedExercise) {
+        Exercise existingExercise = repository.findById(id).orElseThrow(() -> new RuntimeException("Exercise not found"));
+        if (existingExercise.getUserId().equals(userId)) {
+            updatedExercise.setId(id);
+            updatedExercise.setUserId(userId);
+            updatedExercise.setGlobal(false);
+            repository.save(updatedExercise);
+        } else {
+            throw new RuntimeException("Security Alert: You cannot edit someone else's exercise!");
+        }
     }
-    public void deleteExercise(String id){
-        repository.deleteById(id);
+
+    // 4. DELETE (We will secure this with User IDs next!)
+    public void deleteExercise(String id, String userId) {
+        Exercise existingExercise = repository.findById(id).orElseThrow(() -> new RuntimeException("Exercise not found"));
+        if (existingExercise.getUserId().equals(userId)) {
+            repository.deleteById(id);
+        } else {
+            throw new RuntimeException("Security Alert: You cannot delete someone else's exercise!");
+        }
     }
-    public List getExercisesByMuscleGroup(MuscleGroup muscleGroup) {
+    // Fetch exercises by a specific muscle group
+    public List<Exercise> getExercisesByMuscleGroup(MuscleGroup muscleGroup) {
         return repository.findByMuscleGroup(muscleGroup);
     }
 }
