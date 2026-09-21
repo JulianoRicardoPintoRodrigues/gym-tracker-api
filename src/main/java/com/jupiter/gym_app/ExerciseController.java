@@ -1,10 +1,11 @@
-package com.jupiter.gym_app;
-import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.*;
+package com.jupiter.gym_app; // Adjust this if your controller is inside a specific sub-folder like com.jupiter.gym_app.controller
 
+import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 import java.util.List;
 
 @RestController
+@RequestMapping("/api/exercises") // This establishes the base URL for every method below it
 public class ExerciseController {
 
     private final ExerciseService exerciseService;
@@ -13,27 +14,28 @@ public class ExerciseController {
         this.exerciseService = exerciseService;
     }
 
-
-
-
-    @GetMapping("/api/exercises")
+    @GetMapping
     public List<Exercise> getAllExercises(@RequestAttribute("userId") String userId){
-        return  exerciseService.getAllExercises(userId);
+        return exerciseService.getAllExercises(userId);
     }
-    @PostMapping("/api/exercises")
+
+    @PostMapping
     public void createExercise(@RequestAttribute("userId") String userId, @Valid @RequestBody Exercise newExercise) {
         exerciseService.addExercise(newExercise, userId);
     }
-    @PutMapping("/api/exercises/{id}")
+
+    @PutMapping("/{id}")
     public void updateExercise(@PathVariable String id, @RequestAttribute("userId") String userId, @Valid @RequestBody Exercise updatedExercise){
         exerciseService.updateExercise(id, userId, updatedExercise);
     }
-    @DeleteMapping("/api/exercises/{id}")
+
+    @DeleteMapping("/{id}")
     public void deleteExercise(@PathVariable String id, @RequestAttribute("userId") String userId) {
         exerciseService.deleteExercise(id, userId);
     }
-    @GetMapping("/api/exercises/muscle/{muscleGroup}")
-    public List getExercisesByMuscleGroup(@PathVariable MuscleGroup muscleGroup) {
+
+    @GetMapping("/muscle/{muscleGroup}")
+    public List<Exercise> getExercisesByMuscleGroup(@PathVariable MuscleGroup muscleGroup) {
         return exerciseService.getExercisesByMuscleGroup(muscleGroup);
     }
 }

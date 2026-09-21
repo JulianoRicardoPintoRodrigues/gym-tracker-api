@@ -1,4 +1,6 @@
 package com.jupiter.gym_app;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,59 +9,66 @@ import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.filter.OncePerRequestFilter;
+
 import java.io.IOException;
+import java.util.Base64;
 import java.util.Map;
 
 @Component
 public class AuthFilter extends OncePerRequestFilter {
 
-    // Spring's built-in web browser for making external API calls
     private final RestTemplate restTemplate = new RestTemplate();
-
-    //TODO: Replace this with actual server URL
-    private final String AUTH_SERVICE_URL = "http://localhost:8081/api/authorize";
+    // Using the real URL from your Postman test!
+    private final String AUTH_SERVICE_URL = "https://auth.lhamacorp.com/api/authorize";
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
-    protected void doFilterInternal (HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-        throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
 
-        // 1. Check if the request has an Authorization header
         String authHeader = request.getHeader("Authorization");
 
-        if (authHeader == null || !authHeader.startsWith("Bearer")) {
-          response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-          response.getWriter().write("Missing or invalid token");
-          return;
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
         }
-        try {
-          // 2. Prepare the walkie-talkie request to my dad's server
-          HttpHeaders headers = new HttpHeaders();
-          headers.set("Authorization", authHeader); //passes the token along
-          HttpEntity entity = new HttpEntity<>(headers);
 
-          // 3. Make the call to the Auth Service
-          ResponseEntity authResponse = restTemplate.exchange(
-                  AUTH_SERVICE_URL,
-                  HttpMethod.POST,
-                  entity,
-                  Map.class
-          );
-          // 4. If successful, extract the user ID and attach it to the request
-          if (authResponse.getStatusCode().is2xxSuccessful() && authResponse.getBody() != null) {
-              // TODO: Adjust "id" if server calls it something else (like "userId" or "sub")
-              Map<String, Object> responseBody = (Map<String, Object>) authResponse.getBody();
-              String userId = (String) responseBody.get("id");
-              // We stick the ID onto the request like a Post-It note for the Controller to read
-              request.setAttribute("userId", userId);
-              //Let the request through the tollbooth
-              filterChain.doFilter(request, response);
-          } else {
-              response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-          }
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("Authorization", authHeader);
+            HttpEntity<String> entity = new HttpEntity<>(headers);
+
+            // 1. Send the POST request to the walkie-talkie channel
+            ResponseEntity<String> authResponse = restTemplate.exchange(
+                    AUTH_SERVICE_URL,
+                    HttpMethod.POST,
+                    entity,
+                    String.class
+            );
+
+            // 2. If his server gives a 200 OK, the token is legit!
+            if (authResponse.getStatusCode().is2xxSuccessful()) {
+
+                // 3. Isolate the token text and crack it open
+                String token = authHeader.substring(7);
+                String[] chunks = token.split("\\.");
+                String payloadAsJson = new String(Base64.getUrlDecoder().decode(chunks[1]));
+
+                // 4. TypeReference completely eliminates the yellow warning!
+                Map<String, Object> payloadMap = objectMapper.readValue(payloadAsJson, new TypeReference<Map<String, Object>>() {});
+                System.out.println("TOKEN PAYLOAD: " + payloadMap); //testing error 400
+
+                // Look for the "id" first, but fall back to using the "sub" (username) if "id" is missing
+                String userId = (String) payloadMap.getOrDefault("id", payloadMap.get("sub"));
+
+                request.setAttribute("userId", userId);
+                filterChain.doFilter(request, response);
+
+            } else {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            }
         } catch (Exception e) {
-          // If the auth server is down or rejects the token, block the request
-          response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-          response.getWriter().write("Token validation failed");
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         }
-     }
     }
+}
